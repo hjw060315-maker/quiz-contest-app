@@ -2,13 +2,22 @@ import { notFound } from "next/navigation";
 import { formatKst, statusLabel } from "@/lib/time";
 import { getContest } from "@/server/contests";
 import { withDb } from "@/server/db";
+import { listQuestionsForSetter } from "@/server/questions";
 import { getViewer } from "@/server/session";
+import { SetterPanel } from "./SetterPanel";
 
 export default async function ContestPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [viewer, contest] = await Promise.all([getViewer(), withDb((db) => getContest(db, id))]);
-  if (!contest) notFound();
-  void viewer; // 작업 7~9에서 사람별 영역에 쓴다
+  const viewer = await getViewer();
+  const data = await withDb(async (db) => {
+    const contest = await getContest(db, id);
+    if (!contest) return null;
+    // 그 대회 setter가 아니면 null (정답이 담긴 문항은 setter에게만)
+    const setterQuestions = await listQuestionsForSetter(db, viewer, contest.id);
+    return { contest, setterQuestions };
+  });
+  if (!data) notFound();
+  const { contest, setterQuestions } = data;
 
   return (
     <section>
@@ -19,6 +28,15 @@ export default async function ContestPage({ params }: { params: Promise<{ id: st
       <p>
         시작 {formatKst(contest.startsAt)} · 종료 {formatKst(contest.endsAt)} · 정답 공개 {formatKst(contest.revealAt)}
       </p>
+
+      {setterQuestions && (
+        <SetterPanel
+          contestId={contest.id}
+          started={contest.status !== "before"}
+          sourceText={contest.sourceText}
+          questions={setterQuestions}
+        />
+      )}
     </section>
   );
 }
