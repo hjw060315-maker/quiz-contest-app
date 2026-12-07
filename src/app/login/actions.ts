@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -15,6 +16,8 @@ export async function loginWithPassword(_prev: ActionResult | null, form: FormDa
   const supabase = await createServerSupabase();
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) return blocked("이메일 또는 비밀번호가 틀렸습니다.");
+  // 머리글(이름·로그아웃)이 바로 바뀌게 모든 화면의 틀을 새로 그린다
+  revalidatePath("/", "layout");
   redirect("/");
 }
 
@@ -39,5 +42,6 @@ export async function loginWithGithub(): Promise<ActionResult> {
 export async function logoutAction(): Promise<void> {
   const supabase = await createServerSupabase();
   await supabase.auth.signOut();
+  revalidatePath("/", "layout");
   redirect("/");
 }
