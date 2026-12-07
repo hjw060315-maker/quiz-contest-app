@@ -30,9 +30,10 @@ export async function submitAnswersAction(
     const viewer = await getViewer();
     // 브라우저가 보낸 값은 형식을 다시 검사한다 (submitAttempt 안의 zod)
     const safe = answers && typeof answers === "object" && !Array.isArray(answers) ? answers : {};
-    const r = await withTx((db) => submitAttempt(db, viewer, attemptId, safe));
-    revalidatePath(`/contests/${contestId}`);
-    return r;
+    // revalidatePath를 부르지 않는다: 부르면 지금 응시 화면이 다시 그려져 「제출한 응시」 화면으로 바뀌고
+    // 방금 받은 결과 안내(result)가 사라진다. 대회 화면은 매 요청 서버에서 새로 만들므로 필요 없다.
+    void contestId;
+    return await withTx((db) => submitAttempt(db, viewer, attemptId, safe));
   } catch (e) {
     console.error("submit failed", (e as Error).message);
     return failed("제출하지 못했습니다. 다시 눌러 주세요.");

@@ -57,8 +57,17 @@ export function AttemptForm({ contestId, attemptId, deadline, serverNow, initial
   // 6.4절: 화면 이탈 감지. 벗어난 상태가 아닐 때만 1번 센다.
   useEffect(() => {
     const url = `/api/attempts/${attemptId}/leave`;
+    // 새로 고침·다른 주소로 이동처럼 페이지를 떠나는 중에 생기는 숨김은 이탈로 세지 않는다.
+    // 순서: beforeunload → pagehide → visibilitychange(hidden)
+    let unloading = false;
+    const onUnload = () => {
+      unloading = true;
+    };
+    const onPageShow = () => {
+      unloading = false; // 뒤로 가기 캐시에서 돌아온 경우
+    };
     const leave = () => {
-      if (away.current || submittedRef.current) return;
+      if (unloading || away.current || submittedRef.current) return;
       away.current = true;
       fetch(url, { method: "POST", keepalive: true, credentials: "same-origin" })
         .then((r) => (r.ok ? r.json() : null))
@@ -77,10 +86,16 @@ export function AttemptForm({ contestId, attemptId, deadline, serverNow, initial
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("blur", leave);
     window.addEventListener("focus", back);
+    window.addEventListener("beforeunload", onUnload);
+    window.addEventListener("pagehide", onUnload);
+    window.addEventListener("pageshow", onPageShow);
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("blur", leave);
       window.removeEventListener("focus", back);
+      window.removeEventListener("beforeunload", onUnload);
+      window.removeEventListener("pagehide", onUnload);
+      window.removeEventListener("pageshow", onPageShow);
     };
   }, [attemptId]);
 
