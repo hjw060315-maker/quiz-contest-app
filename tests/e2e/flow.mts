@@ -196,10 +196,13 @@ async function main() {
 
   // 정답 4개 + 오답 1개
   const qs = tid(p1, "attempt-question");
+  // 같은 글(예: 1443년)이 어떤 문항에선 정답, 다른 문항에선 오답이라 문항 본문으로 그 문항의 정답을 찾는다
   for (let i = 0; i < 5; i++) {
+    const body = ((await qs.nth(i).locator("p").first().textContent()) ?? "").trim();
+    const right = QUESTIONS.find((q) => q.body === body)!.c[0];
     const labels = qs.nth(i).locator('[data-testid="answer-choice"]');
     const texts = (await labels.allTextContents()).map((t) => t.trim());
-    const want = i < 4 ? texts.findIndex((t) => CORRECT_TEXTS.has(t)) : texts.findIndex((t) => !CORRECT_TEXTS.has(t));
+    const want = i < 4 ? texts.indexOf(right) : texts.findIndex((t) => t !== right);
     await labels.nth(want).click();
   }
   await p1.reload(); // localStorage 보관 확인
@@ -221,14 +224,17 @@ async function main() {
   await checkIds(p1, "대회 화면 (응시자, 제출 뒤)");
 
   // 순위표 (로그인 사용자, 외부인)
-  const lb = async (p: Page) =>
-    (await tid(p, "leaderboard-row").all()).length
-      ? await Promise.all(
-          (await tid(p, "leaderboard-row").all()).map(async (r) =>
-            ["rank", "name", "score", "elapsed"].map(async (k) => (await r.locator(`[data-testid="${k}"]`).textContent())?.trim()),
-          ).map((a) => Promise.all(a)),
-        )
-      : [];
+  const lb = async (p: Page): Promise<string[][]> => {
+    const rows: string[][] = [];
+    for (const r of await tid(p, "leaderboard-row").all()) {
+      const cells: string[] = [];
+      for (const k of ["rank", "name", "score", "elapsed"]) {
+        cells.push(((await r.locator(`[data-testid="${k}"]`).textContent()) ?? "").trim());
+      }
+      rows.push(cells);
+    }
+    return rows;
+  };
   const lb1 = await lb(p1);
   ok(lb1.length === 1 && lb1[0][0] === "1" && lb1[0][1] === "시험응시자1" && lb1[0][2] === "4" && /^\d+$/.test(lb1[0][3]!), `순위표 ${JSON.stringify(lb1)}`);
   await anon.goto(contestUrl);
