@@ -1,7 +1,8 @@
 import "server-only";
+import { redirect } from "next/navigation";
 import { withDb } from "./db";
 import { createServerSupabase } from "./supabase";
-import { loadViewer, type Viewer } from "./viewer";
+import { loadViewer, type Role, type Viewer } from "./viewer";
 
 export type { Viewer, Role } from "./viewer";
 
@@ -14,4 +15,12 @@ export async function getViewer(): Promise<Viewer | null> {
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) return null;
   return withDb((db) => loadViewer(db, data.user.id));
+}
+
+/** 로그인과 역할이 필요한 화면에서 부른다. 없으면 로그인 또는 역할 선택 화면으로 보낸다. */
+export async function requireViewer(): Promise<Viewer & { role: Role; displayName: string }> {
+  const viewer = await getViewer();
+  if (!viewer) redirect("/login");
+  if (!viewer.role || !viewer.displayName) redirect("/onboarding");
+  return viewer as Viewer & { role: Role; displayName: string };
 }

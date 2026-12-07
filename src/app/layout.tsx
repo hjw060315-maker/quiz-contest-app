@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { TID } from "@/lib/testids";
 import { buildSha, SUBMITTER } from "@/lib/site";
+import { Header } from "./components/Header";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -13,11 +13,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="ko">
       <body>
-        <header className="site-header">
-          <Link href="/" className="brand">
-            퀴즈 대회
-          </Link>
-        </header>
+        <Header />
         <main className="site-main">{children}</main>
         <footer className="site-footer">
           <span data-testid={TID.buildSha}>{buildSha(process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA)}</span>
