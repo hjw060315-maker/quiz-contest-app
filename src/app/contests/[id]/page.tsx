@@ -4,7 +4,11 @@ import { getMyAttempt, whyCannotStart } from "@/server/attempts";
 import { getContest } from "@/server/contests";
 import { withDb } from "@/server/db";
 import { listQuestionsForSetter } from "@/server/questions";
+import { getAttemptList, getLeaderboard, getMyAnswers } from "@/server/results";
 import { getViewer } from "@/server/session";
+import { AttemptList } from "./AttemptList";
+import { Leaderboard } from "./Leaderboard";
+import { MyAnswers } from "./MyAnswers";
 import { PlayerPanel } from "./PlayerPanel";
 import { SetterPanel } from "./SetterPanel";
 
@@ -21,10 +25,13 @@ export default async function ContestPage({ params }: { params: Promise<{ id: st
     const setterQuestions = await listQuestionsForSetter(db, viewer, contest.id);
     const myAttempt = await getMyAttempt(db, viewer, contest.id);
     const cannotStart = viewer?.role === "player" && !myAttempt ? await whyCannotStart(db, viewer, contest.id) : null;
-    return { contest, setterQuestions, myAttempt, cannotStart };
+    const myAnswers = await getMyAnswers(db, viewer, contest.id);
+    const attemptList = await getAttemptList(db, viewer, contest.id);
+    const leaderboard = await getLeaderboard(db, contest.id);
+    return { contest, setterQuestions, myAttempt, cannotStart, myAnswers, attemptList, leaderboard };
   });
   if (!data) notFound();
-  const { contest, setterQuestions, myAttempt, cannotStart } = data;
+  const { contest, setterQuestions, myAttempt, cannotStart, myAnswers, attemptList, leaderboard } = data;
 
   return (
     <section>
@@ -48,6 +55,10 @@ export default async function ContestPage({ params }: { params: Promise<{ id: st
       {viewer?.role === "player" && !myAttempt?.submittedAt && (
         <PlayerPanel contestId={contest.id} cannotStart={cannotStart} inProgress={myAttempt !== null} />
       )}
+      {myAnswers && <MyAnswers data={myAnswers} revealAt={contest.revealAt} />}
+      {attemptList && <AttemptList rows={attemptList} />}
+
+      <Leaderboard rows={leaderboard} />
     </section>
   );
 }

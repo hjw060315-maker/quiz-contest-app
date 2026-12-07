@@ -93,10 +93,11 @@ export async function startContestNow(db: pg.PoolClient, contestId: string): Pro
 }
 
 /** 시작 전 대회의 시각을 한 번에 과거로 옮긴다 (끝난 대회 만들기). 시작 전이라 트리거가 허용한다. */
-export async function endContestInPast(db: pg.PoolClient, contestId: string): Promise<void> {
+export async function endContestInPast(db: pg.PoolClient, contestId: string, endedAgoSec = 10): Promise<void> {
   await db.query(
-    "UPDATE qz_contests SET starts_at = now() - interval '700 seconds', ends_at = now() - interval '10 seconds' WHERE id = $1",
-    [contestId],
+    `UPDATE qz_contests SET starts_at = now() - make_interval(secs => $2 + 690), ends_at = now() - make_interval(secs => $2)
+     WHERE id = $1`,
+    [contestId, endedAgoSec],
   );
 }
 
