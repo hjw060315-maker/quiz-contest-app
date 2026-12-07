@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { QuestionDraft } from "@/lib/approval";
 import { failed, type ActionResult } from "@/lib/result";
+import { AI_FAILED, AiError, generateDrafts, insertAiDrafts } from "@/server/ai";
 import { withTx, type Db } from "@/server/db";
 import {
   approveQuestion,
@@ -65,4 +66,23 @@ export async function unapproveAction(contestId: string, questionId: string): Pr
 
 export async function deleteAction(contestId: string, questionId: string): Promise<ActionResult> {
   return run(contestId, (db, v) => deleteQuestion(db, v, questionId));
+}
+
+/**
+ * AI 초안: 지금 칸의 글을 자료로 저장하고(권한 검사 포함), 트랜잭션 밖에서 AI를 부른 뒤, 초안을 넣는다.
+ * 어떤 실패든 「실패: … 손으로 넣어 주세요」로 알린다 (DESIGN 7절).
+ */
+export async function aiDraftAction(contestId: string, form: FormData): Promise<ActionResult> {
+  const source = String(form.get("source") ?? "");
+  const saved = await run(contestId, (db, v) => saveSource(db, v, contestId, source));
+  if (!saved.ok) return saved;
+  if (!source.trim()) return failed("자료가 비어 있습니다. 자료를 넣고 다시 눌러 주세요.");
+  let drafts;
+  try {
+    drafts = await generateDrafts(source);
+  } catch (e) {
+    console.error("ai draft failed", e instanceof AiError ? e.message : (e as Error).name);
+    return failed(AI_FAILED);
+  }
+  return run(contestId, (db, v) => insertAiDrafts(db, v, contestId, drafts));
 }

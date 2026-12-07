@@ -6,6 +6,9 @@ import { listQuestionsForSetter } from "@/server/questions";
 import { getViewer } from "@/server/session";
 import { SetterPanel } from "./SetterPanel";
 
+// AI 초안 서버 동작이 이 화면에서 돈다 (AI 전체 제한 40초, DESIGN 7절)
+export const maxDuration = 60;
+
 export default async function ContestPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const viewer = await getViewer();

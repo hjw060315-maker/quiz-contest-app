@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useState, useTransition, type FormEvent } from "react";
 import { Result } from "@/app/components/Result";
-import { failed, type ActionResult } from "@/lib/result";
+import type { ActionResult } from "@/lib/result";
 import { TID } from "@/lib/testids";
 import type { SetterQuestion } from "@/server/questions";
 import { QuestionFields } from "./QuestionFields";
-import { addQuestionAction, approveAction, deleteAction, saveSourceAction, unapproveAction } from "./setter-actions";
+import { addQuestionAction, aiDraftAction, approveAction, deleteAction, saveSourceAction, unapproveAction } from "./setter-actions";
 
 type Props = { contestId: string; started: boolean; sourceText: string; questions: SetterQuestion[] };
 
@@ -55,9 +55,12 @@ export function SetterPanel({ contestId, started, sourceText, questions }: Props
                 type="button"
                 disabled={pending}
                 data-testid={TID.aiDraft}
-                onClick={() => setResult(failed("AI 초안을 만들지 못했습니다. 아래 칸에 손으로 문항을 넣어 주세요."))}
+                onClick={(e) => {
+                  const fd = new FormData(e.currentTarget.form!);
+                  act(() => aiDraftAction(contestId, fd));
+                }}
               >
-                AI 초안 만들기
+                {pending ? "처리 중…" : "AI 초안 만들기"}
               </button>
             </div>
           </form>
