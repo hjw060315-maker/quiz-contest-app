@@ -91,3 +91,27 @@ export async function addQuestions(db: pg.PoolClient, contestId: string, n: numb
 export async function startContestNow(db: pg.PoolClient, contestId: string): Promise<void> {
   await db.query("UPDATE qz_contests SET starts_at = now() - interval '1 minute' WHERE id = $1", [contestId]);
 }
+
+/** 시작 전 대회의 시각을 한 번에 과거로 옮긴다 (끝난 대회 만들기). 시작 전이라 트리거가 허용한다. */
+export async function endContestInPast(db: pg.PoolClient, contestId: string): Promise<void> {
+  await db.query(
+    "UPDATE qz_contests SET starts_at = now() - interval '700 seconds', ends_at = now() - interval '10 seconds' WHERE id = $1",
+    [contestId],
+  );
+}
+
+/** 서버 함수를 거치지 않고 응시를 직접 만든다 (승인 문항을 원래 순서, 선택지 순서 그대로). */
+export async function insertAttempt(db: pg.PoolClient, contestId: string, playerId: string, startedAgoSec: number): Promise<string> {
+  const a = await db.query(
+    "INSERT INTO qz_attempts (contest_id, player_id, started_at) VALUES ($1, $2, now() - make_interval(secs => $3)) RETURNING id",
+    [contestId, playerId, startedAgoSec],
+  );
+  const id = a.rows[0].id;
+  await db.query(
+    `INSERT INTO qz_attempt_questions (attempt_id, question_id, position, choice_order)
+     SELECT $1, q.id, row_number() OVER (ORDER BY q.created_at, q.id), '{1,2,3,4}'
+     FROM qz_questions q WHERE q.contest_id = $2 AND q.approved`,
+    [id, contestId],
+  );
+  return id;
+}
