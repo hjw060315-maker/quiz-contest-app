@@ -50,3 +50,7 @@ export function checkContestWindow(starts: Date, ends: Date, now: Date): string 
   if (lengthSec > MAX_CONTEST_SEC) return "대회 길이는 24시간 이하여야 합니다.";
   return null;
 }
+
+export function statusLabel(s: "before" | "running" | "ended"): "시작 전" | "진행 중" | "끝남" {
+  return s === "before" ? "시작 전" : s === "running" ? "진행 중" : "끝남";
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkContestWindow, formatKst, parseContestTime } from "@/lib/time";
+import { checkContestWindow, formatKst, parseContestTime, statusLabel } from "@/lib/time";
 
 const NINE_KST_ISO = "2026-12-15T00:00:00.000Z";
 
@@ -55,5 +55,11 @@ describe("checkContestWindow (공고 2.2절 3번)", () => {
   });
   it("먼 미래 시작도 허용", () => {
     expect(checkContestWindow(t("2030-01-01T09:00:00+09:00"), t("2030-01-01T10:00:00+09:00"), now)).toBeNull();
+  });
+});
+
+describe("statusLabel", () => {
+  it("상태를 한국어로", () => {
+    expect([statusLabel("before"), statusLabel("running"), statusLabel("ended")]).toEqual(["시작 전", "진행 중", "끝남"]);
   });
 });
