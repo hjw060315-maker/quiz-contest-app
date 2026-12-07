@@ -4,6 +4,9 @@
  * - 비밀번호는 계정마다 터미널에서 입력받고, 화면·파일·저장소에 남기지 않는다.
  * - 이메일 확인 없이 바로 로그인되도록 email_confirm: true 로 만든다.
  * - 이미 있는 계정은 비밀번호를 바꾸지 않고 건너뛰며, 프로필(역할·표시 이름)만 확인한다.
+ * - 비밀번호를 넣으면 바로 그 비밀번호로 로그인해 보고 결과(OK/실패)를 보인다.
+ * - 비밀번호를 잘못 넣은 계정은 그 계정만 다시 넣을 수 있다:
+ *   npx tsx --env-file=.env.local scripts/create-grading-accounts.ts --reset player3
  */
 import { createInterface } from "node:readline";
 import { createClient } from "@supabase/supabase-js";
@@ -18,27 +21,59 @@ const ACCOUNTS = [
 ] as const;
 
 function askHidden(question: string): Promise<string> {
+  // 안내 글은 직접 먼저 찍는다. readline에 맡기면 두 번째 계정부터 안내 글까지 *로 가려졌다.
+  process.stdout.write(question);
   return new Promise((resolve) => {
     const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: true });
-    let muted = false;
     const r = rl as unknown as { _writeToOutput: (s: string) => void; output: NodeJS.WriteStream };
-    const original = r._writeToOutput.bind(rl);
-    r._writeToOutput = (s: string) => (muted ? r.output.write(s.includes("\n") ? "\n" : "*") : original(s));
-    rl.question(question, (answer) => {
+    r._writeToOutput = (s: string) => {
+      if (s.includes("\n")) r.output.write("\n");
+      else if (s.length > 0) r.output.write("*");
+    };
+    rl.question("", (answer) => {
       rl.close();
       resolve(answer);
     });
-    muted = true;
   });
+}
+
+/** 그 비밀번호로 실제 로그인이 되는지 publishable 키로 확인한다. */
+async function canLogin(url: string, publishable: string, email: string, password: string): Promise<boolean> {
+  const c = createClient(url, publishable, { auth: { autoRefreshToken: false, persistSession: false } });
+  const { error } = await c.auth.signInWithPassword({ email, password });
+  return !error;
 }
 
 async function main() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const secret = process.env.SUPABASE_SECRET_KEY;
-  if (!url || !secret || !process.env.DATABASE_URL) {
-    throw new Error(".env.local에 NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY, DATABASE_URL이 필요합니다.");
+  const publishable = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !secret || !publishable || !process.env.DATABASE_URL) {
+    throw new Error(
+      ".env.local에 NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY, DATABASE_URL이 필요합니다.",
+    );
   }
   const admin = createClient(url, secret, { auth: { autoRefreshToken: false, persistSession: false } });
+
+  // --reset <setter1|setter2|player1|player2|player3>: 그 계정의 비밀번호만 다시 넣는다
+  const resetAt = process.argv.indexOf("--reset");
+  if (resetAt !== -1) {
+    const key = process.argv[resetAt + 1] ?? "";
+    const acc = ACCOUNTS.find((a) => a.email === `haewoong150+${key}@gmail.com`);
+    if (!acc) throw new Error("--reset 뒤에 setter1, setter2, player1, player2, player3 중 하나를 적어 주세요.");
+    const { data: all, error: e1 } = await admin.auth.admin.listUsers({ perPage: 1000 });
+    if (e1) throw e1;
+    const user = all.users.find((u) => u.email?.toLowerCase() === acc.email);
+    if (!user) throw new Error(`${acc.email} 계정이 없습니다. --reset 없이 실행해 먼저 만드세요.`);
+    const password = await askHidden(`${acc.displayName} (${acc.email}) 새 비밀번호: `);
+    if (!password) throw new Error("비밀번호가 비어 있습니다.");
+    const { error: e2 } = await admin.auth.admin.updateUserById(user.id, { password });
+    if (e2) throw e2;
+    const ok = await canLogin(url, publishable, acc.email, password);
+    console.log(`[비밀번호 바꿈] ${acc.email} — 로그인 확인 ${ok ? "OK" : "실패! 다시 해 주세요"}`);
+    return;
+  }
+
   const db = new pg.Client({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
   await db.connect();
 
@@ -55,7 +90,8 @@ async function main() {
       const { data, error } = await admin.auth.admin.createUser({ email: acc.email, password, email_confirm: true });
       if (error || !data.user) throw error ?? new Error("계정을 만들지 못했습니다.");
       userId = data.user.id;
-      console.log(`[만듦] ${acc.email}`);
+      const ok = await canLogin(url, publishable, acc.email, password);
+      console.log(`[만듦] ${acc.email} — 로그인 확인 ${ok ? "OK" : "실패! --reset으로 다시 넣어 주세요"}`);
     }
 
     const r = await db.query(
