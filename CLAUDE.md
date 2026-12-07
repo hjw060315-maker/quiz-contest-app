@@ -8,6 +8,7 @@
 - 기준 문서: `docs/기말 과제 공고 261204.pdf` (이하 "공고"). 규칙이 헷갈리면 추측하지 말고 공고의 절 번호를 확인합니다.
 - 단계별 문서: `docs/PRD.md` → `docs/DESIGN.md` → `docs/PLAN.md` → `docs/TEST-PLAN.md`
 - 스택: Next.js(App Router) + Vercel 배포 + Supabase(Auth, Postgres) + 오픈라우터(AI 문항 초안)
+- Next.js 16은 예전과 다른 점이 많다 (예: `middleware.ts` → `proxy.ts`). 코드를 쓰기 전에 `AGENTS.md`대로 `node_modules/next/dist/docs/`의 해당 문서를 확인한다.
 
 ## 언어 규칙
 
