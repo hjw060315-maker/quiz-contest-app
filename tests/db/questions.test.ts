@@ -169,4 +169,14 @@ describe.skipIf(!HAS_DB)("문항과 승인 (공고 2.2절, 2.5절)", () => {
       expect(await listQuestionsForSetter(db, player(p), c)).toBeNull();
       expect(await listQuestionsForSetter(db, null, c)).toBeNull();
     }));
+  it("승인한 뒤 자료에서 근거 문장을 지우면 그 문항은 승인이 풀린다 (보안 검토 1번)", () =>
+    withRollback(async (db) => {
+      const s = await makeUser(db, "setter");
+      const c = await makeContest(db, s, { source: "자료 문장 하나. 가짜 근거 문장." });
+      await saveQuestion(db, setter(s), c, { ...good, evidence: "가짜 근거 문장." });
+      const id = (await db.query("SELECT id FROM qz_questions WHERE contest_id = $1", [c])).rows[0].id;
+      expect((await approveQuestion(db, setter(s), id)).ok).toBe(true);
+      expect((await saveSource(db, setter(s), c, "자료 문장 하나.")).ok).toBe(true);
+      expect(await approvedOf(db, id)).toBe(false);
+    }));
 });
