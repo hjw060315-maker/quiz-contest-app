@@ -1,8 +1,8 @@
 import { afterAll, describe, expect, it } from "vitest";
 import type { QuestionDraft } from "@/lib/approval";
-import { AI_INFLIGHT_SEC, finishAiCall, insertAiDrafts, reserveAiCall } from "@/server/ai";
+import { AI_INFLIGHT_SEC, finishAiCall, insertAiDrafts, prepareAiSource, reserveAiCall } from "@/server/ai";
 import type { Viewer } from "@/server/viewer";
-import { closeTestPool, HAS_DB, makeContest, makeUser, startContestNow, withRollback } from "./fixtures";
+import { addQuestions, closeTestPool, HAS_DB, makeContest, makeUser, startContestNow, withRollback } from "./fixtures";
 
 const setter = (id: string): Viewer => ({ userId: id, role: "setter", displayName: "출제자" });
 const d: QuestionDraft = { body: "AI 문항", choices: ["a", "b", "c", "d"], correct: 3, criterion: "", evidence: "x", evidenceSource: "y" };
@@ -79,5 +79,34 @@ describe.skipIf(!HAS_DB)("reserveAiCall: 겹치는 AI 초안 요청만 막고 �
       const c3 = await makeContest(db, s);
       await startContestNow(db, c3);
       expect(await reserveAiCall(db, setter(s), c3)).toMatch(/시작/);
+    }));
+});
+
+describe.skipIf(!HAS_DB)("prepareAiSource (rules-reviewer 지적 5)", () => {
+  afterAll(closeTestPool);
+
+  it("자료 칸이 빈 채로 AI 초안을 누르면 실패만 알리고, 승인 문항과 자료는 그대로 둔다", () =>
+    withRollback(async (db) => {
+      const s = await makeUser(db, "setter");
+      const c = await makeContest(db, s);
+      await addQuestions(db, c, 2, true);
+      const r = await prepareAiSource(db, setter(s), c, "   ");
+      expect(r.ok).toBe(false);
+      expect(r.message.startsWith("실패")).toBe(true);
+      expect(r.message).toContain("손으로");
+      const n = (await db.query("SELECT count(*) FILTER (WHERE approved)::int n FROM qz_questions WHERE contest_id = $1", [c])).rows[0].n;
+      expect(n).toBe(2);
+      const src = (await db.query("SELECT source_text FROM qz_contests WHERE id = $1", [c])).rows[0].source_text;
+      expect(src).toBe("자료 문장 하나. 자료 문장 둘.");
+    }));
+
+  it("자료가 있으면 저장하고 ok", () =>
+    withRollback(async (db) => {
+      const s = await makeUser(db, "setter");
+      const c = await makeContest(db, s);
+      const r = await prepareAiSource(db, setter(s), c, "새 자료 문장.");
+      expect(r.ok).toBe(true);
+      const src = (await db.query("SELECT source_text FROM qz_contests WHERE id = $1", [c])).rows[0].source_text;
+      expect(src).toBe("새 자료 문장.");
     }));
 });

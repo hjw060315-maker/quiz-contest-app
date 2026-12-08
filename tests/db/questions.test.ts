@@ -30,6 +30,19 @@ async function approvedOf(db: { query: (s: string, p: unknown[]) => Promise<{ ro
 describe.skipIf(!HAS_DB)("문항과 승인 (공고 2.2절, 2.5절)", () => {
   afterAll(closeTestPool);
 
+  it("선택지나 본문이 빈 문항은 저장하지 않고 막힘을 알린다 (rules-reviewer 지적 3, 공고 2.4절)", () =>
+    withRollback(async (db) => {
+      const s = await makeUser(db, "setter");
+      const c = await makeContest(db, s);
+      const r1 = await saveQuestion(db, setter(s), c, { ...good, choices: ["하나", "둘", "셋", "  "] });
+      const r2 = await saveQuestion(db, setter(s), c, { ...good, body: " " });
+      expect(r1.ok).toBe(false);
+      expect(r1.message.startsWith("막힘")).toBe(true);
+      expect(r2.message.startsWith("막힘")).toBe(true);
+      const n = (await db.query("SELECT count(*)::int n FROM qz_questions WHERE contest_id = $1", [c])).rows[0].n;
+      expect(n).toBe(0);
+    }));
+
   it("대회 setter는 문항을 저장하고, 조건을 지킨 문항을 승인할 수 있다", () =>
     withRollback(async (db) => {
       const s = await makeUser(db, "setter");
