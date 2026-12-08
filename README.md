@@ -26,7 +26,7 @@
 ## 접근 제한 방식: 강의 7장 방식
 
 - 모든 DB 읽기·쓰기는 Next.js 서버 코드(Server Component, Server Action, Route Handler)가 서버 환경 변수 `DATABASE_URL`로 한다. 서버는 요청마다 로그인한 사용자와 역할을 DB에서 다시 확인하고, 그 사용자에게 보여도 되는 데이터만 골라 브라우저로 보낸다.
-- Supabase는 로그인(Auth)에만 쓴다. 추가 안전장치로 모든 `qz_` 테이블에 RLS를 켜고 허용 정책을 두지 않았으며, `anon`·`authenticated` 역할의 테이블 권한을 모두 회수했다. 그래서 브라우저가 publishable 키로 Supabase에 직접 요청하면 아무것도 읽거나 쓸 수 없다 (`tests/attack/LOG.md` H1~H3).
+- Supabase는 로그인(Auth)에만 쓴다. 추가 안전장치로 모든 `qz_` 테이블에 RLS를 켜고 허용 정책을 두지 않았고(대신 `anon`·`authenticated`를 막는 RESTRICTIVE 거부 정책을 명시함), `anon`·`authenticated` 역할의 테이블 권한을 모두 회수했다. 그래서 브라우저가 publishable 키로 Supabase에 직접 요청하면 아무것도 읽거나 쓸 수 없다 (`tests/attack/LOG.md` H1~H3).
 - 시각 판단(시작·종료·제한 시간·정답 공개)은 모두 DB 시각으로 한다.
 - 오픈라우터 키, Supabase secret 키, DB 비밀번호는 서버 환경 변수에만 둔다.
 

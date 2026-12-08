@@ -225,7 +225,16 @@ ALTER TABLE public.qz_attempts          ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.qz_attempt_questions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.qz_responses         ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.qz_ai_requests       ENABLE ROW LEVEL SECURITY;
--- 정책(CREATE POLICY)은 일부러 만들지 않는다: anon·authenticated는 아무 행도 읽거나 쓸 수 없다.
+-- 허용(PERMISSIVE) 정책은 일부러 만들지 않는다: anon·authenticated는 아무 행도 읽거나 쓸 수 없다.
+-- 그 뜻을 RESTRICTIVE 거부 정책으로 명시한다(2026-12-08, Supabase MCP apply_migration qz_explicit_deny_policies).
+-- 나중에 실수로 허용 정책을 더해도 이 정책과 AND로 묶여 계속 막힌다. 앱 서버(postgres, 테이블 소유자)는 RLS를 거치지 않는다.
+CREATE POLICY qz_profiles_deny_client ON public.qz_profiles AS RESTRICTIVE FOR ALL TO anon, authenticated USING (false) WITH CHECK (false);
+CREATE POLICY qz_contests_deny_client ON public.qz_contests AS RESTRICTIVE FOR ALL TO anon, authenticated USING (false) WITH CHECK (false);
+CREATE POLICY qz_questions_deny_client ON public.qz_questions AS RESTRICTIVE FOR ALL TO anon, authenticated USING (false) WITH CHECK (false);
+CREATE POLICY qz_attempts_deny_client ON public.qz_attempts AS RESTRICTIVE FOR ALL TO anon, authenticated USING (false) WITH CHECK (false);
+CREATE POLICY qz_attempt_questions_deny_client ON public.qz_attempt_questions AS RESTRICTIVE FOR ALL TO anon, authenticated USING (false) WITH CHECK (false);
+CREATE POLICY qz_responses_deny_client ON public.qz_responses AS RESTRICTIVE FOR ALL TO anon, authenticated USING (false) WITH CHECK (false);
+CREATE POLICY qz_ai_requests_deny_client ON public.qz_ai_requests AS RESTRICTIVE FOR ALL TO anon, authenticated USING (false) WITH CHECK (false);
 
 REVOKE ALL ON public.qz_profiles, public.qz_contests, public.qz_questions,
               public.qz_attempts, public.qz_attempt_questions, public.qz_responses,
