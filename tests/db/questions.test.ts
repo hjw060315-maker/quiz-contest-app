@@ -176,7 +176,12 @@ describe.skipIf(!HAS_DB)("문항과 승인 (공고 2.2절, 2.5절)", () => {
       await saveQuestion(db, setter(s), c, { ...good, evidence: "가짜 근거 문장." });
       const id = (await db.query("SELECT id FROM qz_questions WHERE contest_id = $1", [c])).rows[0].id;
       expect((await approveQuestion(db, setter(s), id)).ok).toBe(true);
-      expect((await saveSource(db, setter(s), c, "자료 문장 하나.")).ok).toBe(true);
+      await saveQuestion(db, setter(s), c, good);
+      const keep = (await db.query("SELECT id FROM qz_questions WHERE contest_id = $1 AND id <> $2", [c, id])).rows[0].id;
+      expect((await approveQuestion(db, setter(s), keep)).ok).toBe(true);
+      const r = await saveSource(db, setter(s), c, "자료 문장 하나.");
+      expect(r.message).toMatch(/^저장:.*1개/);
       expect(await approvedOf(db, id)).toBe(false);
+      expect(await approvedOf(db, keep)).toBe(true); // 근거가 남아 있는 문항은 그대로
     }));
 });

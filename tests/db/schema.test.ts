@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { addQuestions, closeTestPool, dbError, HAS_DB, makeContest, makeUser, startContestNow, withRollback } from "./fixtures";
 
-const TABLES = ["qz_profiles", "qz_contests", "qz_questions", "qz_attempts", "qz_attempt_questions", "qz_responses"];
+const TABLES = ["qz_profiles", "qz_contests", "qz_questions", "qz_attempts", "qz_attempt_questions", "qz_responses", "qz_ai_requests"];
 
 describe.skipIf(!HAS_DB)("DB 스키마와 안전장치 (DESIGN 3.3절)", () => {
   afterAll(closeTestPool);
@@ -101,7 +101,7 @@ describe.skipIf(!HAS_DB)("DB 스키마와 안전장치 (DESIGN 3.3절)", () => {
       }
     }));
 
-  it("qz_ 테이블 6개 모두 RLS가 켜져 있다", () =>
+  it("qz_ 테이블 7개(공고 6개 + 추가한 qz_ai_requests) 모두 RLS가 켜져 있다", () =>
     withRollback(async (db) => {
       const r = await db.query(
         "SELECT relname, relrowsecurity FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' AND relname LIKE 'qz\\_%' ORDER BY relname",

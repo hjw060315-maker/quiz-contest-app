@@ -20,6 +20,36 @@ export const AI_FAILED = "AI 초안을 만들지 못했습니다. 아래 칸에 
 
 export class AiError extends Error {}
 
+// AI 초안 남용 막기 (보안 검토 2번): 키 하나의 무료 사용량을 누군가 다 써 버리지 않게 출제자마다 제한한다.
+export const AI_COOLDOWN_SEC = 30; // 한 출제자가 다시 누를 수 있기까지
+export const AI_DAILY_LIMIT = 20; // 한 출제자가 24시간 동안 부를 수 있는 횟수
+export const AI_MAX_QUESTIONS = 60; // 문항이 이만큼 있는 대회에는 더 만들지 않는다
+
+/**
+ * AI를 부르기 전에 권한과 횟수를 확인하고, 괜찮으면 호출 기록을 남긴다. 막힌 이유를 돌려주고, 괜찮으면 null.
+ * 같은 출제자의 동시 요청은 advisory 잠금으로 줄 세운다. 시각은 DB now().
+ */
+export async function reserveAiCall(db: Db, viewer: Viewer | null, contestId: string): Promise<string | null> {
+  const reason = await assertSetterBeforeStart(db, viewer, contestId);
+  if (reason) return reason;
+  const setterId = viewer!.userId;
+  await db.query("SELECT pg_advisory_xact_lock(hashtext('qz_ai:' || $1))", [setterId]);
+  const r = await db.query<{ last_ago: number | null; today: number; questions: number }>(
+    `SELECT (SELECT extract(epoch FROM now() - max(requested_at))::float FROM qz_ai_requests WHERE setter_id = $1) AS last_ago,
+            (SELECT count(*)::int FROM qz_ai_requests WHERE setter_id = $1 AND requested_at > now() - interval '24 hours') AS today,
+            (SELECT count(*)::int FROM qz_questions WHERE contest_id = $2) AS questions`,
+    [setterId, contestId],
+  );
+  const x = r.rows[0];
+  if (x.questions >= AI_MAX_QUESTIONS) return `문항이 이미 ${x.questions}개라 AI 초안을 더 만들 수 없습니다.`;
+  if (x.last_ago !== null && x.last_ago < AI_COOLDOWN_SEC) {
+    return `AI 초안은 ${Math.ceil(AI_COOLDOWN_SEC - x.last_ago)}초 뒤에 다시 만들 수 있습니다.`;
+  }
+  if (x.today >= AI_DAILY_LIMIT) return `AI 초안은 하루 ${AI_DAILY_LIMIT}번까지 만들 수 있습니다.`;
+  await db.query("INSERT INTO qz_ai_requests (setter_id, contest_id) VALUES ($1, $2)", [setterId, contestId]);
+  return null;
+}
+
 type Message = { role: "system" | "user"; content: string };
 
 const AiItem = z.object({

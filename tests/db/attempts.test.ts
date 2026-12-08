@@ -210,3 +210,66 @@ describe.skipIf(!HAS_DB)("submitAttempt (공고 2.3절, 2.4절)", () => {
       expect((await attemptRow(db, attemptId!)).submitted_at).toBeNull();
     }));
 });
+
+describe.skipIf(!HAS_DB)("대회 시작 경계의 동시 변경 (보안 검토 3번)", () => {
+  afterAll(closeTestPool);
+
+  it("트리거는 트랜잭션 시작 시각이 아니라 실제 시각으로 '시작했는지'를 본다", () =>
+    withRollback(async (db) => {
+      const s = await makeUser(db, "setter");
+      const c = await makeContest(db, s, { startsInSec: 1 });
+      await db.query("SELECT pg_sleep(1.5)"); // 이 트랜잭션의 now()는 아직 시작 전 시각
+      await db.query("SAVEPOINT t");
+      const err = await addQuestions(db, c, 1, false).then(
+        () => null,
+        (e: Error) => e.message,
+      );
+      await db.query("ROLLBACK TO SAVEPOINT t");
+      expect(err).toMatch(/already started/);
+    }));
+
+  it("출제자가 대회 행을 잡고 있는 동안 응시 시작은 기다렸다가 바뀐 문항 상태를 본다", async () => {
+    const { default: Pg } = await import("pg");
+    const mk = () => new Pg.Client({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
+    const [setup, sdb, pdb] = [mk(), mk(), mk()];
+    await Promise.all([setup.connect(), sdb.connect(), pdb.connect()]);
+    const db = setup as unknown as pg.PoolClient;
+    const s = await makeUser(db, "setter");
+    const p = await makeUser(db, "player");
+    const c = await makeContest(db, s);
+    try {
+      await addQuestions(db, c, 6, true);
+      await startContestNow(db, c);
+      // 출제자 트랜잭션이 시작 직전에 대회 행을 잠갔다고 본다 (트리거를 거치지 않고 승인 하나를 푸는 상황을 흉내)
+      await sdb.query("BEGIN");
+      await sdb.query("SELECT 1 FROM qz_contests WHERE id = $1 FOR UPDATE", [c]);
+      await sdb.query("ALTER TABLE qz_questions DISABLE TRIGGER qz_questions_locked_after_start");
+      await sdb.query(
+        "UPDATE qz_questions SET approved = false WHERE id IN (SELECT id FROM qz_questions WHERE contest_id = $1 LIMIT 2)",
+        [c],
+      );
+      await pdb.query("BEGIN");
+      let settled = false;
+      const started = startAttempt(pdb as unknown as pg.PoolClient, player(p), c).finally(() => (settled = true));
+      await new Promise((r) => setTimeout(r, 800));
+      expect(settled).toBe(false); // 잠금이 풀릴 때까지 기다린다
+      await sdb.query("ALTER TABLE qz_questions ENABLE TRIGGER qz_questions_locked_after_start");
+      await sdb.query("COMMIT");
+      const r = await started;
+      await pdb.query("ROLLBACK");
+      // 커밋된 상태(승인 4개)를 보고 막혀야 한다. 커밋 전 상태(승인 6개)를 봤다면 시작됐을 것이다.
+      expect(r.message).toMatch(/^막힘.*4개/);
+    } finally {
+      await sdb.query("ROLLBACK").catch(() => {});
+      await pdb.query("ROLLBACK").catch(() => {});
+      await setup.query("BEGIN");
+      await setup.query("ALTER TABLE qz_questions DISABLE TRIGGER qz_questions_locked_after_start");
+      await setup.query("DELETE FROM qz_contests WHERE id = $1", [c]);
+      await setup.query("ALTER TABLE qz_questions ENABLE TRIGGER qz_questions_locked_after_start");
+      await setup.query("DELETE FROM qz_profiles WHERE user_id = ANY($1)", [[s, p]]);
+      await setup.query("DELETE FROM auth.users WHERE id = ANY($1)", [[s, p]]);
+      await setup.query("COMMIT");
+      await Promise.all([setup.end(), sdb.end(), pdb.end()]);
+    }
+  }, 20000);
+});

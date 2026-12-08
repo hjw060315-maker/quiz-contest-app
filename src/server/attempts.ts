@@ -21,11 +21,14 @@ export type AttemptSheet = {
   questions: SheetQuestion[];
 };
 
-/** 응시를 시작할 수 없는 이유. 시작할 수 있으면 null. (대회 행은 잠가서 같은 사람의 동시 시작을 줄 세운다) */
+/** 응시를 시작할 수 없는 이유. 시작할 수 있으면 null. (대회 행을 공유 잠금해 출제자의 진행 중인 변경과 줄 세운다) */
 export async function whyCannotStart(db: Db, viewer: Viewer | null, contestId: string): Promise<string | null> {
   if (!viewer) return "로그인이 필요합니다.";
   if (viewer.role !== "player") return "응시자만 응시할 수 있습니다.";
   if (!isUuid(contestId)) return "대회를 찾을 수 없습니다.";
+  // 대회 행을 공유 잠금한다. 출제자가 문항을 바꾸는 중(FOR UPDATE)이면 커밋까지 기다린다.
+  // 검사는 다음 문장에서 해야 커밋된 문항 상태를 본다 (READ COMMITTED는 문장마다 새 스냅숏).
+  await db.query("SELECT 1 FROM qz_contests WHERE id = $1 FOR SHARE", [contestId]);
   const r = await db.query<{ before: boolean; ended: boolean; approved: number; mine: boolean }>(
     `SELECT now() < c.starts_at AS before, now() >= c.ends_at AS ended,
             (SELECT count(*)::int FROM qz_questions q WHERE q.contest_id = c.id AND q.approved) AS approved,

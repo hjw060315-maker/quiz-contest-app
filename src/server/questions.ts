@@ -22,14 +22,15 @@ const DraftInput = z.object({
 /**
  * 그 대회의 setter이고 대회가 아직 시작 전인지 확인한다. 막힌 이유를 돌려주고, 괜찮으면 null.
  * 대회 행을 잠가 같은 대회에 대한 동시 변경을 줄 세운다.
- * now()는 트랜잭션 시작 시각이라 뒤따르는 트리거 판단과 같은 시각을 쓴다.
+ * 시각은 트리거와 같이 clock_timestamp()(지금 실제 시각)로 본다. now()는 트랜잭션 시작 시각이라
+ * 시작 직전에 시작한 트랜잭션이 시작 뒤에 문항을 바꾸는 틈이 생긴다.
  */
 export async function assertSetterBeforeStart(db: Db, viewer: Viewer | null, contestId: string): Promise<string | null> {
   if (!viewer) return "로그인이 필요합니다.";
   if (viewer.role !== "setter") return "출제자만 문항을 다룰 수 있습니다.";
   if (!isUuid(contestId)) return "대회를 찾을 수 없습니다.";
   const r = await db.query<{ setter_id: string; started: boolean }>(
-    "SELECT setter_id, now() >= starts_at AS started FROM qz_contests WHERE id = $1 FOR UPDATE",
+    "SELECT setter_id, clock_timestamp() >= starts_at AS started FROM qz_contests WHERE id = $1 FOR UPDATE",
     [contestId],
   );
   const c = r.rows[0];
@@ -59,6 +60,32 @@ export async function saveSource(db: Db, viewer: Viewer | null, contestId: strin
   if (reason) return blocked(reason);
   if (typeof text !== "string" || text.length > 20000) return blocked("자료는 20000자 이하여야 합니다.");
   await db.query("UPDATE qz_contests SET source_text = $2 WHERE id = $1", [contestId, text]);
+  // 승인한 문항을 바뀐 자료로 다시 검사한다. 근거가 자료에서 사라진 문항은 승인을 푼다 (승인 조건 우회 막기)
+  const approved = await db.query(
+    `SELECT id, body, choices, correct_choice, criterion, evidence, evidence_source
+     FROM qz_questions WHERE contest_id = $1 AND approved FOR UPDATE`,
+    [contestId],
+  );
+  const stale = approved.rows
+    .filter(
+      (x) =>
+        checkApproval(
+          {
+            body: x.body,
+            choices: x.choices,
+            correct: x.correct_choice,
+            criterion: x.criterion,
+            evidence: x.evidence,
+            evidenceSource: x.evidence_source,
+          },
+          text,
+        ) !== null,
+    )
+    .map((x) => x.id as string);
+  if (stale.length) {
+    await db.query("UPDATE qz_questions SET approved = false WHERE id = ANY($1::uuid[])", [stale]);
+    return done(`저장: 자료를 저장했습니다. 근거가 자료에 없게 된 승인 문항 ${stale.length}개를 초안으로 돌렸습니다.`);
+  }
   return done("저장: 자료를 저장했습니다.");
 }
 

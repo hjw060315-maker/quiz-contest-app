@@ -92,7 +92,8 @@ CREATE TRIGGER qz_profiles_role_locked BEFORE UPDATE ON public.qz_profiles
 CREATE FUNCTION public.qz_contests_locked_after_start() RETURNS trigger
 LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
-  IF OLD.starts_at <= now() AND (
+  -- clock_timestamp(): 트랜잭션 시작 시각(now())이 아니라 이 문장을 실행하는 실제 시각으로 판단한다
+  IF OLD.starts_at <= clock_timestamp() AND (
        NEW.title IS DISTINCT FROM OLD.title OR NEW.starts_at IS DISTINCT FROM OLD.starts_at
        OR NEW.ends_at IS DISTINCT FROM OLD.ends_at OR NEW.setter_id IS DISTINCT FROM OLD.setter_id
        OR NEW.source_text IS DISTINCT FROM OLD.source_text) THEN
@@ -116,7 +117,7 @@ BEGIN
   IF TG_OP = 'UPDATE' AND NEW.contest_id IS DISTINCT FROM OLD.contest_id THEN
     RAISE EXCEPTION 'qz: question cannot move to another contest';
   END IF;
-  SELECT starts_at <= now() INTO started FROM public.qz_contests WHERE id = cid;
+  SELECT starts_at <= clock_timestamp() INTO started FROM public.qz_contests WHERE id = cid;
   IF started THEN
     RAISE EXCEPTION 'qz: contest already started';
   END IF;
@@ -158,6 +159,15 @@ END $$;
 CREATE TRIGGER qz_responses_locked_after_submit BEFORE INSERT OR UPDATE OR DELETE ON public.qz_responses
   FOR EACH ROW EXECUTE FUNCTION public.qz_responses_locked_after_submit();
 
+-- AI 초안 호출 기록 (추가한 표, 보안 검토 2번): 출제자마다 호출 횟수를 제한하는 데 쓴다.
+CREATE TABLE public.qz_ai_requests (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  setter_id    uuid NOT NULL REFERENCES public.qz_profiles (user_id) ON DELETE CASCADE,
+  contest_id   uuid NOT NULL REFERENCES public.qz_contests (id) ON DELETE CASCADE,
+  requested_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX qz_ai_requests_setter_idx ON public.qz_ai_requests (setter_id, requested_at DESC);
+
 -- ─────────────────────────────── 접근 제한 ───────────────────────────────
 
 ALTER TABLE public.qz_profiles          ENABLE ROW LEVEL SECURITY;
@@ -166,10 +176,12 @@ ALTER TABLE public.qz_questions         ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.qz_attempts          ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.qz_attempt_questions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.qz_responses         ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.qz_ai_requests       ENABLE ROW LEVEL SECURITY;
 -- 허용 정책은 일부러 만들지 않는다.
 
 REVOKE ALL ON public.qz_profiles, public.qz_contests, public.qz_questions,
-              public.qz_attempts, public.qz_attempt_questions, public.qz_responses
+              public.qz_attempts, public.qz_attempt_questions, public.qz_responses,
+              public.qz_ai_requests
   FROM anon, authenticated;
 
 REVOKE ALL ON FUNCTION public.qz_profiles_role_locked(), public.qz_contests_locked_after_start(),

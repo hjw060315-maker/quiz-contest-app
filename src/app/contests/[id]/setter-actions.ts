@@ -3,8 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { QuestionDraft } from "@/lib/approval";
-import { failed, type ActionResult } from "@/lib/result";
-import { AI_FAILED, AiError, generateDrafts, insertAiDrafts } from "@/server/ai";
+import { blocked, failed, type ActionResult } from "@/lib/result";
+import { AI_FAILED, AiError, generateDrafts, insertAiDrafts, reserveAiCall } from "@/server/ai";
 import { withTx, type Db } from "@/server/db";
 import {
   approveQuestion,
@@ -77,6 +77,12 @@ export async function aiDraftAction(contestId: string, form: FormData): Promise<
   const saved = await run(contestId, (db, v) => saveSource(db, v, contestId, source));
   if (!saved.ok) return saved;
   if (!source.trim()) return failed("자료가 비어 있습니다. 자료를 넣고 다시 눌러 주세요.");
+  // 횟수 제한을 확인하고 호출 기록을 남긴다 (실패해도 한 번으로 센다)
+  const reserved = await run(contestId, async (db, v) => {
+    const why = await reserveAiCall(db, v, contestId);
+    return why ? blocked(why) : { ok: true, message: "" };
+  });
+  if (!reserved.ok) return reserved;
   let drafts;
   try {
     drafts = await generateDrafts(source);
