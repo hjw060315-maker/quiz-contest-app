@@ -159,12 +159,13 @@ END $$;
 CREATE TRIGGER qz_responses_locked_after_submit BEFORE INSERT OR UPDATE OR DELETE ON public.qz_responses
   FOR EACH ROW EXECUTE FUNCTION public.qz_responses_locked_after_submit();
 
--- AI 초안 호출 기록 (추가한 표, 보안 검토 2번): 출제자마다 호출 횟수를 제한하는 데 쓴다.
+-- AI 초안 호출 기록 (추가한 표): 같은 출제자의 AI 요청이 겹치지 않게 한다. 횟수는 제한하지 않음 (공고 2.5절 2번).
 CREATE TABLE public.qz_ai_requests (
   id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   setter_id    uuid NOT NULL REFERENCES public.qz_profiles (user_id) ON DELETE CASCADE,
   contest_id   uuid NOT NULL REFERENCES public.qz_contests (id) ON DELETE CASCADE,
-  requested_at timestamptz NOT NULL DEFAULT now()
+  requested_at timestamptz NOT NULL DEFAULT now(),
+  finished_at  timestamptz
 );
 CREATE INDEX qz_ai_requests_setter_idx ON public.qz_ai_requests (setter_id, requested_at DESC);
 
