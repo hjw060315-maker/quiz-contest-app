@@ -1,0 +1,53 @@
+[TESTID] /login (외부인): ① 이 화면에 있는 공고 표지 6개: login-email, login-password, login-submit, login-github, build-sha, submitter | ② 공고에 없는 이름(오타 의심) 0개: 없음
+[OK]   외부인에게 contest-new 없음
+[TESTID] / (외부인): ① 이 화면에 있는 공고 표지 3개: contest-link, build-sha, submitter | ② 공고에 없는 이름(오타 의심) 0개: 없음
+[OK]   setter 이메일 로그인 → 새로 고침 없이 logout 단추 보임
+[TESTID] / (출제자): ① 이 화면에 있는 공고 표지 5개: logout, contest-new, contest-link, build-sha, submitter | ② 공고에 없는 이름(오타 의심) 0개: 없음
+[TESTID] /contests/new: ① 이 화면에 있는 공고 표지 7개: logout, contest-title, contest-starts, contest-ends, contest-save, build-sha, submitter | ② 공고에 없는 이름(오타 의심) 0개: 없음
+[OK]   대회 개최 → 대회 화면으로 이동 (2026-12-07T22:42 ~ 2026-12-07T22:48 KST)
+[OK]   자료 저장 → 저장: 자료를 저장했습니다.
+[OK]   문항 6개 저장 → 초안 카드 6개
+[TESTID] 대회 화면 (출제자, 시작 전, 초안): ① 이 화면에 있는 공고 표지 18개: logout, question-body, question-choice-1, question-choice-2, question-choice-3, question-choice-4, question-correct, question-save, source-text, source-save, ai-draft, question-criterion, question-evidence, question-evidence-source, question-approve, result, build-sha, submitter | ② 공고에 없는 이름(오타 의심) 0개: 없음
+[OK]   근거가 자료에 없는 문항 승인 → 막힘: 근거 문장이 자료에 없습니다.
+[OK]   5개 승인 → 승인 카드 5개 (question-unapprove 5개)
+[OK]   승인한 카드에는 question-approve 없음
+[TESTID] 대회 화면 (출제자, 시작 전, 승인 뒤): ① 이 화면에 있는 공고 표지 18개: logout, question-body, question-choice-1, question-choice-2, question-choice-3, question-choice-4, question-correct, question-save, source-text, source-save, ai-draft, question-criterion, question-evidence, question-evidence-source, question-approve, result, build-sha, submitter | ② 공고에 없는 이름(오타 의심) 1개: question-unapprove
+[OK]   AI 초안 → 저장: AI 초안 3개를 넣었습니다. 확인하고 승인해 주세요.
+[OK]   p1 이메일 로그인 → 새로 고침 없이 logout 단추 보임
+[OK]   p2 이메일 로그인 → 새로 고침 없이 logout 단추 보임
+[OK]   시작 전 대회 → start-attempt 없음
+[TESTID] 대회 화면 (응시자, 시작 전): ① 이 화면에 있는 공고 표지 3개: logout, build-sha, submitter | ② 공고에 없는 이름(오타 의심) 0개: 없음
+[OK]   응시 전 응시자에게 문항 본문이 안 보임
+… 124초 기다림 (대회 시작)
+[OK]   응시자2 응시 시작 → 문항 5개
+[TESTID] 대회 화면 (응시자, 진행 중, 응시 전): ① 이 화면에 있는 공고 표지 4개: logout, start-attempt, build-sha, submitter | ② 공고에 없는 이름(오타 의심) 0개: 없음
+[OK]   응시 화면: 문항 5개, 선택지 20개
+[OK]   응시 화면 HTML에 correct 글자 없음
+[TESTID] 응시 화면: ① 이 화면에 있는 공고 표지 6개: logout, attempt-question, answer-choice, submit-answers, build-sha, submitter | ② 공고에 없는 이름(오타 의심) 0개: 없음
+[OK]   새로 고침해도 문항·선택지 순서 같음
+[OK]   응시 중 → 이어 풀기 링크, start-attempt 없음
+[OK]   화면 이탈 2번 → 「2번 벗어났습니다」
+[OK]   새로 고침해도 고른 답 5개 유지 (localStorage)
+[OK]   응시자1 제출 → 제출: 5문항 중 4문항을 맞혔습니다.
+[OK]   제출 뒤 제출 단추 꺼짐
+[OK]   my-score = 4
+[OK]   my-answer-row 5개
+[OK]   정답 공개 전 correct-choice 없음
+[OK]   공개 전 행 안에 정답·오답·맞음·틀림·✓ 글 없음
+[TESTID] 대회 화면 (응시자, 제출 뒤): ① 이 화면에 있는 공고 표지 12개: logout, my-answers, my-score, my-answer-row, my-choice, leaderboard-row, rank, name, score, elapsed, build-sha, submitter | ② 공고에 없는 이름(오타 의심) 0개: 없음
+[OK]   순위표 [["1","시험응시자1","4","5"]]
+[OK]   로그아웃 상태에서도 같은 순위표
+[OK]   외부인에게 문항 본문 안 보임
+[TESTID] 대회 화면 (외부인): ① 이 화면에 있는 공고 표지 7개: leaderboard-row, rank, name, score, elapsed, build-sha, submitter | ② 공고에 없는 이름(오타 의심) 0개: 없음
+[OK]   시작 뒤 출제자 화면에 승인·자료 저장 없음
+[OK]   응시 목록 leave-count = ["0","2"]
+[TESTID] 대회 화면 (출제자, 시작 뒤): ① 이 화면에 있는 공고 표지 9개: logout, leave-count, leaderboard-row, rank, name, score, elapsed, build-sha, submitter | ② 공고에 없는 이름(오타 의심) 0개: 없음
+… 305초 기다림 (응시자2 지각 만들기)
+[OK]   응시자2 315초 뒤 제출 → 지각: 제한 시간(5분)이 지나 0점으로 처리했습니다.
+[OK]   지각한 응시자2는 순위표에 없음
+… 343초 기다림 (정답 공개 (종료 + 5분))
+[OK]   공개 뒤 correct-choice 5개, 모두 정답 글
+[TESTID] 대회 화면 (응시자, 정답 공개 뒤): ① 이 화면에 있는 공고 표지 13개: logout, my-answers, my-score, my-answer-row, my-choice, correct-choice, leaderboard-row, rank, name, score, elapsed, build-sha, submitter | ② 공고에 없는 이름(오타 의심) 0개: 없음
+
+끝: 실패 0개. 대회 주소 http://localhost:3000/contests/19f9d8dd-9f17-401a-bdfe-a09a5bb7e872
+exit=0
