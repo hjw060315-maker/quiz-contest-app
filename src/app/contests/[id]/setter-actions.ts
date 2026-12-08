@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { QuestionDraft } from "@/lib/approval";
 import { blocked, failed, type ActionResult } from "@/lib/result";
-import { AI_FAILED, AiError, finishAiCall, generateDrafts, insertAiDrafts, reserveAiCall } from "@/server/ai";
+import { AI_FAILED, AiError, finishAiCall, generateDrafts, insertAiDrafts, prepareAiSource, reserveAiCall } from "@/server/ai";
 import { withTx, type Db } from "@/server/db";
 import {
   approveQuestion,
@@ -17,6 +17,8 @@ import { getViewer } from "@/server/session";
 import type { Viewer } from "@/server/viewer";
 
 /** 로그인 사용자를 서버에서 다시 확인하고, 한 트랜잭션 안에서 동작을 돌린다. 예기치 않은 오류는 「실패」로. */
+const SAVE_FAILED = "저장하지 못했습니다. 잠시 뒤 다시 해 주세요.";
+
 async function run(contestId: string, fn: (db: Db, viewer: Viewer | null) => Promise<ActionResult>): Promise<ActionResult> {
   try {
     const viewer = await getViewer();
@@ -25,7 +27,7 @@ async function run(contestId: string, fn: (db: Db, viewer: Viewer | null) => Pro
     return result;
   } catch (e) {
     console.error("setter action failed", (e as Error).message);
-    return failed("저장하지 못했습니다. 잠시 뒤 다시 해 주세요.");
+    return failed(SAVE_FAILED);
   }
 }
 
@@ -74,11 +76,15 @@ export async function deleteAction(contestId: string, questionId: string): Promi
  */
 export async function aiDraftAction(contestId: string, form: FormData): Promise<ActionResult> {
   const source = String(form.get("source") ?? "");
-  const saved = await run(contestId, (db, v) => saveSource(db, v, contestId, source));
+  // AI 경로에서 예기치 않게 실패하면 손으로 넣으라는 안내를 붙인다 (공고 2.5절, rules-reviewer 지적 5)
+  const aiRun = async (fn: (db: Db, viewer: Viewer | null) => Promise<ActionResult>) => {
+    const r = await run(contestId, fn);
+    return r.message === failed(SAVE_FAILED).message ? failed(AI_FAILED) : r;
+  };
+  const saved = await aiRun((db, v) => prepareAiSource(db, v, contestId, source));
   if (!saved.ok) return saved;
-  if (!source.trim()) return failed("자료가 비어 있습니다. 자료를 넣고 다시 눌러 주세요.");
   // 같은 출제자의 AI 요청이 겹치지 않게 기록을 남긴다 (횟수 제한은 없음, 공고 2.5절 2번)
-  const reserved = await run(contestId, async (db, v) => {
+  const reserved = await aiRun(async (db, v) => {
     const why = await reserveAiCall(db, v, contestId);
     return why ? blocked(why) : { ok: true, message: "" };
   });
@@ -91,7 +97,7 @@ export async function aiDraftAction(contestId: string, form: FormData): Promise<
       console.error("ai draft failed", e instanceof AiError ? e.message : (e as Error).name);
       return failed(AI_FAILED);
     }
-    return await run(contestId, (db, v) => insertAiDrafts(db, v, contestId, drafts));
+    return await aiRun((db, v) => insertAiDrafts(db, v, contestId, drafts));
   } finally {
     // 성공이든 실패든 끝났다고 표시해 다음 요청을 바로 받는다
     await run(contestId, async (db, v) => {

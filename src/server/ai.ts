@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { QuestionDraft } from "@/lib/approval";
 import { blocked, done, failed, type ActionResult } from "@/lib/result";
 import type { Db } from "./db";
-import { assertSetterBeforeStart } from "./questions";
+import { assertSetterBeforeStart, saveSource } from "./questions";
 import type { Viewer } from "./viewer";
 
 // 2026-12-07 오픈라우터 /api/v1/models의 무료 모델을 실제로 불러 보고 고른 순서 (응답 시간: 약 15초, 24초, gemma는 그때 429).
@@ -185,4 +185,15 @@ export async function insertAiDrafts(
     );
   }
   return done(`저장: AI 초안 ${Math.min(drafts.length, MAX_DRAFTS)}개를 넣었습니다. 확인하고 승인해 주세요.`);
+}
+
+/**
+ * AI 초안 전에 자료를 확인하고 저장한다. 자료가 비었으면 아무것도 저장하지 않고 실패만 알린다.
+ * (빈 자료를 먼저 저장하면 승인 문항의 근거가 모두 사라져 초안으로 돌아가는 부작용이 있었다. rules-reviewer 지적 5)
+ */
+export async function prepareAiSource(db: Db, viewer: Viewer | null, contestId: string, source: string): Promise<ActionResult> {
+  const reason = await assertSetterBeforeStart(db, viewer, contestId);
+  if (reason) return blocked(reason);
+  if (!source.trim()) return failed("자료가 비어 있습니다. 자료를 넣고 다시 누르거나, 아래 칸에 손으로 문항을 넣어 주세요.");
+  return saveSource(db, viewer, contestId, source);
 }

@@ -12,7 +12,7 @@ const STARTED = "대회가 시작되어 문항과 자료를 바꿀 수 없습니
 
 const DraftInput = z.object({
   body: z.string().trim().min(1).max(1000),
-  choices: z.array(z.string().trim().max(200)).length(4),
+  choices: z.array(z.string().trim().min(1).max(200)).length(4), // 빈 선택지는 저장 단계에서 막힘 (rules-reviewer 지적 3)
   correct: z.number().int().min(1).max(4),
   criterion: z.string().trim().max(500),
   evidence: z.string().trim().max(2000),
