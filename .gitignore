@@ -8,3 +8,6 @@ node_modules/
 next-env.d.ts
 *.tsbuildinfo
 session-export-*.zip
+
+# Playwright MCP 페이지 기록
+.playwright-mcp/
