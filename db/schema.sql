@@ -3,7 +3,7 @@
 --   내보낸 것: qz_ 테이블 7개의 열·제약(pg_get_constraintdef), 색인, 함수(pg_get_functiondef),
 --   트리거(pg_get_triggerdef), RLS 상태, 정책, anon·authenticated 권한.
 -- 내보낸 결과 요약
---   RLS: qz_ 테이블 7개 모두 켜짐. 정책: 0개 (일부러 만들지 않음).
+--   RLS: qz_ 테이블 7개 모두 켜짐. 정책: 7개 (테이블마다 anon·authenticated를 막는 RESTRICTIVE 거부 정책 1개, 허용 정책은 0개).
 --   anon·authenticated의 테이블 권한: 0개. qz_ 함수 실행 권한: 없음.
 -- 접근 제한 방식: 강의 7장 방식. 모든 DB 읽기·쓰기는 Next.js 서버 코드가 하고(DATABASE_URL),
 -- 브라우저가 publishable 키로 Supabase에 직접 요청하면 아무것도 읽거나 쓸 수 없다.

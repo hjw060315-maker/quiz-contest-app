@@ -136,7 +136,7 @@ auth.users 1─1 qz_profiles 1─N qz_contests 1─N qz_questions
 
 서버 코드가 1차로 막고, 아래는 서버 코드에 실수가 있을 때를 대비한 2차 방어다.
 
-1. **RLS**: 모든 `qz_` 테이블에 `ENABLE ROW LEVEL SECURITY`, 정책은 하나도 만들지 않는다.
+1. **RLS**: 모든 `qz_` 테이블에 `ENABLE ROW LEVEL SECURITY`. 허용 정책은 만들지 않고, `anon`·`authenticated`를 막는 RESTRICTIVE 거부 정책(`qz_*_deny_client`)만 테이블마다 1개 둔다(2026-12-08 추가, 커밋 79d39a7).
 2. **권한 회수**: 모든 `qz_` 테이블에서 `anon`, `authenticated` 역할의 권한을 `REVOKE ALL`로 거둔다.
 3. **역할 고정 트리거**: `qz_profiles.role`을 바꾸는 UPDATE를 거부한다.
 4. **시작 뒤 잠금 트리거**: 대회 `starts_at <= now()`이면 그 대회의 `qz_questions` INSERT·UPDATE·DELETE와 `qz_contests`의 `title`, `starts_at`, `ends_at` 변경을 거부한다.
