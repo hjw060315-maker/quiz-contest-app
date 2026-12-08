@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // 깃에 올리지 않는 작업용 폴더 (계획 장부, 임시 스크립트)
+    ".superpowers/**",
   ]),
 ]);
 

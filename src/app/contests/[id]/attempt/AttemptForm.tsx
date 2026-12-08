@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { Result } from "@/app/components/Result";
 import type { ActionResult } from "@/lib/result";
 import { TID } from "@/lib/testids";
@@ -19,13 +19,36 @@ type Props = {
 
 const storageKey = (attemptId: string) => `qz-attempt:${attemptId}`;
 
+// localStorage에 둔 답은 바깥 저장소이므로 useSyncExternalStore로 읽는다 (서버 렌더에서는 빈 답).
+// 값을 바꿀 때는 아래 picked 상태도 함께 바꾸므로 따로 구독할 필요가 없다.
+const noSubscribe = () => () => {};
+function readStored(attemptId: string): string {
+  try {
+    return localStorage.getItem(storageKey(attemptId)) ?? "{}";
+  } catch {
+    return "{}";
+  }
+}
+function parseAnswers(raw: string): Record<string, number> {
+  try {
+    const v = JSON.parse(raw);
+    return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  } catch {
+    return {}; // 저장된 값이 깨졌으면 무시
+  }
+}
+
 function formatLeft(ms: number) {
   const s = Math.max(0, Math.ceil(ms / 1000));
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }
 
 export function AttemptForm({ contestId, attemptId, deadline, serverNow, initialLeaveCount, questions }: Props) {
-  const [answers, setAnswers] = useState<Record<string, number>>({});
+  // 6.5절: 고른 답을 localStorage에서 되살린다
+  const stored = useSyncExternalStore(noSubscribe, () => readStored(attemptId), () => "{}");
+  const [picked, setPicked] = useState<Record<string, number>>({});
+  const [sent, setSent] = useState<Record<string, number> | null>(null);
+  const answers = useMemo(() => sent ?? { ...parseAnswers(stored), ...picked }, [sent, stored, picked]);
   const [leaveCount, setLeaveCount] = useState(initialLeaveCount);
   const [result, setResult] = useState<ActionResult | null>(null);
   const [submitted, setSubmitted] = useState(false);
@@ -33,16 +56,6 @@ export function AttemptForm({ contestId, attemptId, deadline, serverNow, initial
   const [left, setLeft] = useState<number | null>(null);
   const away = useRef(false);
   const submittedRef = useRef(false);
-
-  // 6.5절: 고른 답을 localStorage에서 되살린다
-  useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(storageKey(attemptId)) ?? "{}");
-      if (saved && typeof saved === "object") setAnswers(saved);
-    } catch {
-      /* 저장된 값이 깨졌으면 무시 */
-    }
-  }, [attemptId]);
 
   // 남은 시간: 서버 시각 기준 (브라우저 시계가 틀려도 서버 마감에 맞춘다)
   useEffect(() => {
@@ -102,7 +115,7 @@ export function AttemptForm({ contestId, attemptId, deadline, serverNow, initial
   function choose(questionId: string, value: number) {
     if (submitted) return;
     const next = { ...answers, [questionId]: value };
-    setAnswers(next);
+    setPicked((p) => ({ ...p, [questionId]: value }));
     try {
       localStorage.setItem(storageKey(attemptId), JSON.stringify(next));
     } catch {
@@ -117,6 +130,7 @@ export function AttemptForm({ contestId, attemptId, deadline, serverNow, initial
       if (r.ok) {
         submittedRef.current = true;
         setSubmitted(true);
+        setSent(answers); // 저장소를 지운 뒤에도 낸 답을 그대로 보여 준다
         try {
           localStorage.removeItem(storageKey(attemptId));
         } catch {}

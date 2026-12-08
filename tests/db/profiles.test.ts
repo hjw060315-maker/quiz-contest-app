@@ -1,8 +1,9 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { chooseRole } from "@/server/profiles";
 import { closeTestPool, HAS_DB, makeUser, withRollback } from "./fixtures";
+import type pg from "pg";
 
-const roleOf = async (db: { query: Function }, id: string) =>
+const roleOf = async (db: Pick<pg.PoolClient, "query">, id: string) =>
   (await db.query("SELECT role, display_name FROM qz_profiles WHERE user_id = $1", [id])).rows[0];
 
 describe.skipIf(!HAS_DB)("chooseRole (공고 2.1절: 역할은 처음 정한 뒤 바꿀 수 없음)", () => {
