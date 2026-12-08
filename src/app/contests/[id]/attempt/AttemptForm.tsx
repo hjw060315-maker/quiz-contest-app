@@ -56,6 +56,7 @@ export function AttemptForm({ contestId, attemptId, deadline, serverNow, initial
   const [left, setLeft] = useState<number | null>(null);
   const away = useRef(false);
   const submittedRef = useRef(false);
+  const sendingRef = useRef(false);
 
   // 남은 시간: 서버 시각 기준 (브라우저 시계가 틀려도 서버 마감에 맞춘다)
   useEffect(() => {
@@ -124,8 +125,14 @@ export function AttemptForm({ contestId, attemptId, deadline, serverNow, initial
   }
 
   function submit() {
+    // 보내는 중이거나 이미 낸 뒤의 누름은 무시한다. 단추는 다시 그려진 뒤에야 꺼지므로,
+    // 같은 순간 두 번 누르면 요청이 2개 가고 늦게 온 「막힘」이 제출 결과를 덮어쓴다.
+    if (sendingRef.current || submittedRef.current) return;
+    sendingRef.current = true;
     startTransition(async () => {
-      const r = await submitAnswersAction(contestId, attemptId, answers);
+      const r = await submitAnswersAction(contestId, attemptId, answers).finally(() => {
+        sendingRef.current = false;
+      });
       setResult(r);
       if (r.ok) {
         submittedRef.current = true;
